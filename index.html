@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>8-Bit Countdown</title>
-<meta name="claude:search" content="An unexplained 8-bit pixel-art countdown clock, dead center, counting days, hours, minutes and seconds down to 9:00 AM on December 14. A small row of swatches at the bottom switches the scene between six themes: a rainy midnight city, palenight purple mountains, a green handheld screen, a snowy frost scene, a red inferno and a dusk sunset. The arrow keys also switch themes, and moving the mouse shifts the scenery.">
+<meta name="claude:search" content="An unexplained 8-bit pixel-art countdown clock, dead center, counting days, hours, minutes and seconds down to 9:00 AM on December 14. A small row of swatches at the bottom switches the scene between six themes: a rainy midnight city, palenight purple mountains, a green handheld screen, a snowy frost scene, a red inferno and a dusk sunset. The arrow keys also switch themes, and each theme reacts to the mouse in its own way: city windows light up, stardust trails, a bird follows, snow parts, sparks rise, and the sun moves.">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="base.css">
 <style>
@@ -55,7 +55,7 @@
         { type: 'city', color: '#0e1634', base: .8, amp: 38, bw: 9, speed: .5, win: '#34427a' },
         { type: 'city', color: '#060917', base: .93, amp: 34, bw: 13, speed: 1.4, win: '#ffcf5a', win2: '#59e0ff' }
       ],
-      particles: 'rain', rain: '#3d5599', fill: '#e6f7ff', outline: '#03040b' } },
+      particles: 'rain', rain: '#3d5599', mouse: 'windows', lit: '#fff3b0', fill: '#e6f7ff', outline: '#03040b' } },
     { id: 'palenight', name: 'Palenight', sw: ['#292d3e', '#c792ea', '#ffcb6b'], cfg: {
       sky: ['#1b1e2b', '#232738', '#292d3e', '#34324a', '#44395d', '#5a4374', '#7a5196', '#a26bc0'],
       stars: { n: 60, colors: ['#ffffff', '#89ddff', '#c792ea'], maxY: .6 },
@@ -66,6 +66,7 @@
         { type: 'peaks', color: '#352f57', base: .88, amp: 18, freq: .045, speed: .9 },
         { type: 'pines', color: '#1b1e2b', base: .97, amp: 15, bw: 9, speed: 1.8 }
       ],
+      trail: { colors: ['#ffffff', '#89ddff', '#c792ea', '#7a5196'], vy: [.05, .35], g: .012, life: [25, 60] },
       fill: '#eeffff', outline: '#1b1e2b' } },
     { id: 'handheld', name: 'Handheld', sw: ['#9bbc0f', '#306230', '#0f380f'], cfg: {
       sky: ['#8bac0f'],
@@ -75,7 +76,7 @@
         { type: 'hills', color: '#306230', base: .8, amp: 16, freq: .04, speed: .6 },
         { type: 'pines', color: '#0f380f', base: .95, amp: 15, bw: 8, speed: 1.5 }
       ],
-      fill: '#0f380f', outline: '#9bbc0f' } },
+      mouse: 'bird', bird: '#0f380f', fill: '#0f380f', outline: '#9bbc0f' } },
     { id: 'frost', name: 'Frost', sw: ['#173861', '#79b0c4', '#eaf6fb'], cfg: {
       sky: ['#0b1d3a', '#10294d', '#173861', '#215078', '#2f6a8f', '#4a8aa8', '#79b0c4', '#b3d6de'],
       stars: { n: 30, colors: ['#ffffff', '#9fc6e0'], maxY: .3 },
@@ -85,7 +86,7 @@
         { type: 'pines', color: '#163a52', base: .9, amp: 18, bw: 10, speed: 1 },
         { type: 'hills', color: '#eaf6fb', base: .97, amp: 5, freq: .05, speed: 2 }
       ],
-      particles: 'snow', fill: '#ffffff', outline: '#0b1d3a' } },
+      particles: 'snow', mouse: 'part', fill: '#ffffff', outline: '#0b1d3a' } },
     { id: 'inferno', name: 'Inferno', sw: ['#16040a', '#b83a07', '#ffb02e'], cfg: {
       sky: ['#0a0203', '#16040a', '#260609', '#3d0a08', '#5e1107', '#8a1f06', '#b83a07', '#e0650c'],
       body: { x: .26, y: .64, r: .16, color: '#ffb02e', stripe: '#e0650c' },
@@ -94,7 +95,7 @@
         { type: 'peaks', color: '#120303', base: .93, amp: 18, freq: .05, speed: 1.2 }
       ],
       lava: { y: .95, a: '#ff8a00', b: '#ffd23d' },
-      particles: 'embers', fill: '#ffe9b0', outline: '#0a0203' } },
+      particles: 'embers', trail: { colors: ['#fff3b0', '#ffd23d', '#ff8a00', '#b3260a'], vy: [-.9, -.3], g: -.006, life: [20, 48] }, fill: '#ffe9b0', outline: '#0a0203' } },
     { id: 'dusk', name: 'Dusk', sw: ['#4a2283', '#d8517a', '#fdd27a'], cfg: {
       sky: ['#1b1464', '#2c1a72', '#4a2283', '#752c8c', '#a23b8a', '#d8517a', '#f2785c', '#f9a65a', '#fdd27a'], horizon: .74,
       stars: { n: 46, colors: ['#ffffff', '#c9b8ff'], maxY: .37 },
@@ -104,7 +105,7 @@
         { type: 'hills', color: '#34145a', base: .72, amp: 9, freq: .05, speed: 1 },
         { type: 'hills', color: '#170a2e', base: .84, amp: 12, freq: .08, speed: 2 }
       ],
-      fill: '#fff8e7', outline: '#170a2e' } }
+      mouse: 'sun', fill: '#fff8e7', outline: '#170a2e' } }
   ];
 
   var KEY = 'countdown-theme', cur = 0, label = document.getElementById('label'), sws = document.getElementById('sws'), buttons = [];

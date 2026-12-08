@@ -1,7 +1,8 @@
-// Shared 8-bit scene engine. Each theme page calls PX({...}) with its palette and scenery.
+// Shared 8-bit scene engine. Each theme calls PX({...}) with its palette, scenery and mouse effect.
 window.PX = function (cfg) {
   var cv = document.getElementById('cv'), ctx = cv.getContext('2d'), W = 240, H = 135, txt = CD.text(), F = CD.font5x7, hs = CD.hash;
-  function rs() { H = Math.max(90, Math.round(W * innerHeight / innerWidth)); cv.width = W; cv.height = H; }
+  var fx = [], lastX = -99, lastY = -99, bodyX = null, bodyY = null, bird = { x: 120, y: 40, dir: 1 };
+  function rs() { H = Math.max(90, Math.round(W * innerHeight / innerWidth)); cv.width = W; cv.height = H; bodyX = null; }
   addEventListener('resize', rs); rs();
   CD.onSecond(function (t) { txt = t; document.getElementById('sr').setAttribute('aria-label', t); });
   function mod(a, n) { return ((a % n) + n) % n; }
@@ -25,8 +26,11 @@ window.PX = function (cfg) {
     return base - Math.abs(Math.sin(u * L.freq + k * 2)) * a - Math.sin(u * L.freq * 2.7 + k) * a * .4;
   }
 
+  var BIRD = [['10001', '11011', '01110', '00100'], ['00000', '01110', '11111', '10101']];
+
   function frame(t) {
-    var T = CD.reduce ? 0 : Math.floor(t / 90) * .09, q = H / 135, par = (CD.mouse.x - .5) * 30, i, x, y;
+    var T = CD.reduce ? 0 : Math.floor(t / 90) * .09, q = H / 135, i, x, y;
+    var m = CD.mouse, on = m.on, mx = m.px / innerWidth * W, my = m.py / innerHeight * H, fxm = cfg.mouse;
 
     var n = cfg.sky.length, bh = Math.ceil(H * (cfg.horizon || .8) / n);
     ctx.fillStyle = cfg.sky[n - 1]; ctx.fillRect(0, 0, W, H);
@@ -40,7 +44,12 @@ window.PX = function (cfg) {
 
     var b = cfg.body;
     if (b) {
-      var bx = Math.round(W * b.x - par * .1), by = Math.round(H * b.y), r = Math.round(H * b.r);
+      // 'sun' effect: the sun glides to wherever the cursor is, and sets behind the hills.
+      var tx = W * b.x, ty = H * b.y;
+      if (fxm === 'sun' && on) { tx = mx; ty = my; }
+      if (bodyX === null) { bodyX = tx; bodyY = ty; }
+      bodyX += (tx - bodyX) * .07; bodyY += (ty - bodyY) * .07;
+      var bx = Math.round(bodyX), by = Math.round(bodyY), r = Math.round(H * b.r);
       for (y = -r; y <= r; y++) for (x = -r; x <= r; x++) {
         if (x * x + y * y > r * r) continue;
         if (b.cut) { var cx = x - b.cut[0] * r, cy = y - b.cut[1] * r; if (cx * cx + cy * cy < b.cut[2] * b.cut[2] * r * r) continue; }
@@ -58,22 +67,23 @@ window.PX = function (cfg) {
 
     var cl = cfg.clouds;
     if (cl) for (i = 0; i < cl.n; i++) {
-      var cx2 = Math.floor(mod(hs(i, 7) * (W + 60) + T * cl.speed * (.5 + hs(i, 8)) - par * .3, W + 60)) - 30, cy2 = Math.floor(H * (.08 + hs(i, 9) * .36)), cs = 1 + (i % 2);
+      var cx2 = Math.floor(mod(hs(i, 7) * (W + 60) + T * cl.speed * (.5 + hs(i, 8)), W + 60)) - 30, cy2 = Math.floor(H * (.08 + hs(i, 9) * .36)), cs = 1 + (i % 2);
       ctx.fillStyle = cl.color; ctx.fillRect(cx2, cy2 + 2 * cs, 16 * cs, 3 * cs); ctx.fillRect(cx2 + 3 * cs, cy2, 9 * cs, 2 * cs); ctx.fillRect(cx2 + 6 * cs, cy2 - cs, 4 * cs, cs);
     }
 
     cfg.layers.forEach(function (L, k) {
-      var sc = Math.floor(T * L.speed * 6 + par * L.speed);
+      var sc = Math.floor(T * L.speed * 6);
       for (x = 0; x < W; x++) {
         var u = x + sc; y = Math.round(top(L, u, k, q));
         ctx.fillStyle = L.color; ctx.fillRect(x, y, 1, H - y);
         var over = H * L.base - y - L.amp * q * .85;
         if (L.cap && over > 0) { ctx.fillStyle = L.cap; ctx.fillRect(x, y, 1, Math.max(1, Math.round(over * .6))); }
         if (L.win) {
-          var m = mod(u, L.bw);
-          if (m > 0 && m < L.bw - 1 && (m & 1)) for (var yy = y + 2; yy < H - 1; yy += 3) {
-            var h = hs(u, yy, k);
-            if (h > .6) { ctx.fillStyle = h > .93 && L.win2 ? L.win2 : L.win; ctx.fillRect(x, yy, 1, 1); }
+          var wm = mod(u, L.bw);
+          if (wm > 0 && wm < L.bw - 1 && (wm & 1)) for (var yy = y + 2; yy < H - 1; yy += 3) {
+            // 'windows' effect: the city wakes up around the cursor.
+            var h = hs(u, yy, k), near = fxm === 'windows' && on && (x - mx) * (x - mx) + (yy - my) * (yy - my) < 520;
+            if (h > .6 || near) { ctx.fillStyle = near ? cfg.lit : h > .93 && L.win2 ? L.win2 : L.win; ctx.fillRect(x, yy, 1, 1); }
           }
         }
       }
@@ -84,17 +94,50 @@ window.PX = function (cfg) {
       for (y = y0; y < H; y++) { ctx.fillStyle = mod(x + y * 2 + Math.floor(T * 6), 7) < 2 ? cfg.lava.b : cfg.lava.a; ctx.fillRect(x, y, 1, 1); }
     }
 
-    var p = cfg.particles;
-    if (p === 'snow') for (i = 0; i < 70; i++) {
-      ctx.fillStyle = i % 3 ? '#ffffff' : '#cfe6f2';
-      ctx.fillRect(Math.floor(mod(hs(i, 1) * W + Math.sin(T + i) * 3 + par * .5, W)), Math.floor(mod(hs(i, 2) * H + T * (6 + hs(i, 3) * 10), H)), 1, 1);
+    var p = cfg.particles, px2, py2;
+    if (p === 'snow') for (i = 0; i < 90; i++) {
+      px2 = mod(hs(i, 1) * W + Math.sin(T + i) * 3, W); py2 = mod(hs(i, 2) * H + T * (6 + hs(i, 3) * 10), H);
+      if (fxm === 'part' && on) { // 'part' effect: the snowfall parts around the cursor
+        var dx = px2 - mx, dy = py2 - my, d = Math.sqrt(dx * dx + dy * dy), R = 20;
+        if (d < R && d > .01) { var d2 = R * (.62 + .38 * d / R); px2 = mx + dx / d * d2; py2 = my + dy / d * d2; }
+      }
+      ctx.fillStyle = i % 3 ? '#ffffff' : '#cfe6f2'; ctx.fillRect(Math.floor(px2), Math.floor(py2), 1, 1);
     } else if (p === 'rain') for (i = 0; i < 80; i++) {
       y = mod(hs(i, 2) * H + T * (110 + hs(i, 3) * 60), H);
-      ctx.fillStyle = cfg.rain; ctx.fillRect(Math.floor(mod(hs(i, 1) * W - y * .25 + par * .5, W)), Math.floor(y), 1, 3);
+      ctx.fillStyle = cfg.rain; ctx.fillRect(Math.floor(mod(hs(i, 1) * W - y * .25, W)), Math.floor(y), 1, 3);
     } else if (p === 'embers') for (i = 0; i < 55; i++) {
       var up = mod(hs(i, 2) * H + T * (8 + hs(i, 3) * 16), H);
       ctx.fillStyle = up < H * .3 ? '#ffd23d' : up < H * .6 ? '#ff8a00' : '#b3260a';
       ctx.fillRect(Math.floor(mod(hs(i, 1) * W + Math.sin(T * 1.5 + i) * 4, W)), Math.floor(H - up), 1, 1);
+    }
+
+    // 'trail' effect: the cursor sheds particles (falling stardust, rising sparks).
+    var tr = cfg.trail;
+    if (tr) {
+      if (on && !CD.reduce && Math.abs(mx - lastX) + Math.abs(my - lastY) > 1.5) {
+        lastX = mx; lastY = my;
+        for (i = 0; i < 2 && fx.length < 160; i++) {
+          var life = tr.life[0] + Math.random() * (tr.life[1] - tr.life[0]);
+          fx.push({ x: mx + (Math.random() - .5) * 3, y: my + (Math.random() - .5) * 3, vx: (Math.random() - .5) * .4, vy: tr.vy[0] + Math.random() * (tr.vy[1] - tr.vy[0]), life: life, max: life });
+        }
+      }
+      for (i = fx.length - 1; i >= 0; i--) {
+        var f = fx[i]; f.life--; if (f.life <= 0) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; }
+        f.vy += tr.g; f.x += f.vx; f.y += f.vy;
+        ctx.fillStyle = tr.colors[Math.min(tr.colors.length - 1, Math.floor((1 - f.life / f.max) * tr.colors.length))];
+        ctx.fillRect(Math.floor(f.x), Math.floor(f.y), 1, 1);
+      }
+    }
+
+    // 'bird' effect: a small bird flies after the cursor, and circles on its own when the cursor is away.
+    if (fxm === 'bird') {
+      var gx = on ? mx : W * (.5 + .32 * Math.sin(t / 2600)), gy = on ? my - 4 : H * (.24 + .1 * Math.sin(t / 1700));
+      var ddx = gx - bird.x, ddy = gy - bird.y;
+      if (!CD.reduce) { bird.x += ddx * .05; bird.y += ddy * .05; }
+      if (Math.abs(ddx) > 1) bird.dir = ddx > 0 ? 1 : -1;
+      var spr = BIRD[Math.abs(ddx) + Math.abs(ddy) < 1.5 ? 1 : Math.floor(t / 140) % 2], ox2 = Math.round(bird.x) - 2, oy2 = Math.round(bird.y) - 2;
+      ctx.fillStyle = cfg.bird;
+      for (y = 0; y < 4; y++) for (x = 0; x < 5; x++) if (spr[y].charCodeAt(x) === 49) ctx.fillRect(ox2 + (bird.dir > 0 ? x : 4 - x), oy2 + y, 1, 1);
     }
 
     var s = Math.max(1, Math.floor(W * .82 / 59)), ox = Math.round((W - 59 * s) / 2), oy = Math.round((H - 7 * s) / 2);
@@ -103,5 +146,5 @@ window.PX = function (cfg) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  return { set: function (c) { cfg = c; } };
+  return { set: function (c) { cfg = c; fx.length = 0; bodyX = null; } };
 };
