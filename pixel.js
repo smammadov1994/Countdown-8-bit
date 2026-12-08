@@ -1,7 +1,7 @@
 // Shared 8-bit scene engine. Each theme calls PX({...}) with its palette, scenery and mouse effect.
 window.PX = function (cfg) {
   var cv = document.getElementById('cv'), ctx = cv.getContext('2d'), W = 240, H = 135, txt = CD.text(), F = CD.font5x7, hs = CD.hash;
-  var fx = [], lastX = -99, lastY = -99, bodyX = null, bodyY = null, bird = { x: 120, y: 40, dir: 1 };
+  var fx = [], lastX = -99, lastY = -99, bodyX = null, bodyY = null, bird = { x: 120, y: 40, dir: 1 }, ribbon = [], serp = [];
   function rs() { H = Math.max(90, Math.round(W * innerHeight / innerWidth)); cv.width = W; cv.height = H; bodyX = null; }
   addEventListener('resize', rs); rs();
   CD.onSecond(function (t) { txt = t; document.getElementById('sr').setAttribute('aria-label', t); });
@@ -65,6 +65,29 @@ window.PX = function (cfg) {
       }
     }
 
+    // 'aurora' effect: northern lights hang under the cursor, and it paints a ribbon of them that ripples, then fades.
+    if (fxm === 'aurora') {
+      var ac = cfg.aurora, LIFE = 4500;
+      var col = function (x, baseY, age) {
+        var base = Math.round(baseY + Math.sin(x * .15 + T * 2) * 2), hgt = Math.round((20 + 8 * Math.sin(x * .3 + T * 1.5)) * q);
+        for (var j = 0; j < hgt; j++) {
+          var yy2 = base - j, fj = j / hgt;
+          if ((fj > .55 || age > .45) && ((x + yy2) & 1)) continue;
+          if (age > .75 && ((x * 3 + yy2 * 5) & 3)) continue;
+          ctx.fillStyle = ac[Math.min(ac.length - 1, Math.floor(fj * ac.length))]; ctx.fillRect(x, yy2, 1, 1);
+        }
+      };
+      var cy0 = Math.min(my, H * .62), lastP = ribbon[ribbon.length - 1];
+      if (on && !CD.reduce && (!lastP || Math.abs(mx - lastP.x) + Math.abs(cy0 - lastP.y) > 1)) ribbon.push({ x: mx, y: cy0, t: t });
+      while (ribbon.length && (t - ribbon[0].t > LIFE || ribbon.length > 160)) ribbon.shift();
+      for (i = 1; i < ribbon.length; i++) {
+        var p0 = ribbon[i - 1], p1 = ribbon[i], xa = Math.round(p0.x), xb = Math.round(p1.x), stp = xb >= xa ? 1 : -1, span = Math.abs(xb - xa) || 1;
+        if (p1.t - p0.t > 500) continue;
+        for (x = xa; x !== xb + stp; x += stp) { var fr = Math.abs(x - xa) / span; col(x, p0.y + (p1.y - p0.y) * fr, (t - (p0.t + (p1.t - p0.t) * fr)) / LIFE); }
+      }
+      if (on) for (x = Math.round(mx) - 9; x <= Math.round(mx) + 9; x++) col(x, cy0 + Math.abs(x - mx) * .25, Math.abs(x - mx) > 6 ? .5 : 0);
+    }
+
     var cl = cfg.clouds;
     if (cl) for (i = 0; i < cl.n; i++) {
       var cx2 = Math.floor(mod(hs(i, 7) * (W + 60) + T * cl.speed * (.5 + hs(i, 8)), W + 60)) - 30, cy2 = Math.floor(H * (.08 + hs(i, 9) * .36)), cs = 1 + (i % 2);
@@ -97,10 +120,6 @@ window.PX = function (cfg) {
     var p = cfg.particles, px2, py2;
     if (p === 'snow') for (i = 0; i < 90; i++) {
       px2 = mod(hs(i, 1) * W + Math.sin(T + i) * 3, W); py2 = mod(hs(i, 2) * H + T * (6 + hs(i, 3) * 10), H);
-      if (fxm === 'part' && on) { // 'part' effect: the snowfall parts around the cursor
-        var dx = px2 - mx, dy = py2 - my, d = Math.sqrt(dx * dx + dy * dy), R = 20;
-        if (d < R && d > .01) { var d2 = R * (.62 + .38 * d / R); px2 = mx + dx / d * d2; py2 = my + dy / d * d2; }
-      }
       ctx.fillStyle = i % 3 ? '#ffffff' : '#cfe6f2'; ctx.fillRect(Math.floor(px2), Math.floor(py2), 1, 1);
     } else if (p === 'rain') for (i = 0; i < 80; i++) {
       y = mod(hs(i, 2) * H + T * (110 + hs(i, 3) * 60), H);
@@ -140,11 +159,33 @@ window.PX = function (cfg) {
       for (y = 0; y < 4; y++) for (x = 0; x < 5; x++) if (spr[y].charCodeAt(x) === 49) ctx.fillRect(ox2 + (bird.dir > 0 ? x : 4 - x), oy2 + y, 1, 1);
     }
 
+    // 'serpent' effect: a lava serpent hunts the cursor, and roams when the cursor is away.
+    if (fxm === 'serpent') {
+      var SN = 26, sc2 = cfg.serpent;
+      if (!serp.length) for (i = 0; i < SN; i++) serp.push({ x: W / 2 - i * 3, y: H * .7 });
+      if (!CD.reduce) {
+        var hx = on ? mx : W * (.5 + .38 * Math.sin(t / 2100)), hy = on ? my : H * (.45 + .28 * Math.sin(t / 1300));
+        var hd = serp[0], vx = hx - hd.x, vy = hy - hd.y, vl = Math.sqrt(vx * vx + vy * vy) || 1, spd = Math.min(vl * .12, 2.6), wig = Math.sin(t / 130) * Math.min(1, vl / 6) * 1.6;
+        hd.x += vx / vl * spd - vy / vl * wig; hd.y += vy / vl * spd + vx / vl * wig;
+        for (i = 1; i < SN; i++) {
+          var a0 = serp[i - 1], b0 = serp[i], ex = a0.x - b0.x, ey = a0.y - b0.y, el = Math.sqrt(ex * ex + ey * ey);
+          if (el > 3) { b0.x = a0.x - ex / el * 3; b0.y = a0.y - ey / el * 3; }
+        }
+      }
+      for (i = SN - 1; i >= 0; i--) {
+        var sz = i === 0 ? 6 : i < SN * .3 ? 5 : i < SN * .55 ? 4 : i < SN * .8 ? 3 : 2;
+        ctx.fillStyle = sc2[Math.min(sc2.length - 1, Math.floor(i / SN * sc2.length))];
+        ctx.fillRect(Math.round(serp[i].x - sz / 2), Math.round(serp[i].y - sz / 2), sz, sz);
+        if (i && i % 3 === 0 && sz > 1) { ctx.fillStyle = sc2[0]; ctx.fillRect(Math.round(serp[i].x), Math.round(serp[i].y - sz / 2 - 1), 1, 1); } // spines
+      }
+      ctx.fillStyle = cfg.outline; ctx.fillRect(Math.round(serp[0].x - 2), Math.round(serp[0].y - 1), 1, 2); ctx.fillRect(Math.round(serp[0].x + 1), Math.round(serp[0].y - 1), 1, 2); // eyes
+    }
+
     var s = Math.max(1, Math.floor(W * .82 / 59)), ox = Math.round((W - 59 * s) / 2), oy = Math.round((H - 7 * s) / 2);
     glyphs(ox + 1, oy + 1, s, cfg.outline); glyphs(ox - 1, oy, s, cfg.outline); glyphs(ox, oy - 1, s, cfg.outline); glyphs(ox + 1, oy, s, cfg.outline); glyphs(ox, oy + 1, s, cfg.outline);
     glyphs(ox, oy, s, cfg.fill);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  return { set: function (c) { cfg = c; fx.length = 0; bodyX = null; } };
+  return { set: function (c) { cfg = c; fx.length = 0; ribbon.length = 0; serp.length = 0; bodyX = null; } };
 };

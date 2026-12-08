@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>8-Bit Countdown</title>
-<meta name="claude:search" content="An unexplained 8-bit pixel-art countdown clock, dead center, counting days, hours, minutes and seconds down to 9:00 AM on December 14. A small row of swatches at the bottom switches the scene between six themes: a rainy midnight city, palenight purple mountains, a green handheld screen, a snowy frost scene, a red inferno and a dusk sunset. The arrow keys also switch themes, and each theme reacts to the mouse in its own way: city windows light up, stardust trails, a bird follows, snow parts, sparks rise, and the sun moves.">
+<meta name="claude:search" content="An unexplained 8-bit pixel-art countdown clock, dead center, counting days, hours, minutes and seconds down to 9:00 AM on December 14. A small row of swatches at the bottom switches the scene between six themes: a rainy midnight city, palenight purple mountains, a green handheld screen, a snowy frost scene, a red inferno and a dusk sunset. The arrow keys also switch themes, and each theme reacts to the mouse in its own way: city windows light up, stardust trails, a bird follows, the cursor paints northern lights, a lava serpent chases it, and the sun moves.">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="base.css">
 <style>
@@ -86,7 +86,7 @@
         { type: 'pines', color: '#163a52', base: .9, amp: 18, bw: 10, speed: 1 },
         { type: 'hills', color: '#eaf6fb', base: .97, amp: 5, freq: .05, speed: 2 }
       ],
-      particles: 'snow', mouse: 'part', fill: '#ffffff', outline: '#0b1d3a' } },
+      particles: 'snow', mouse: 'aurora', aurora: ['#c8ffe0', '#5ff0a8', '#35c9b4', '#4a8fd6', '#8a6bd6'], fill: '#ffffff', outline: '#0b1d3a' } },
     { id: 'inferno', name: 'Inferno', sw: ['#16040a', '#b83a07', '#ffb02e'], cfg: {
       sky: ['#0a0203', '#16040a', '#260609', '#3d0a08', '#5e1107', '#8a1f06', '#b83a07', '#e0650c'],
       body: { x: .26, y: .64, r: .16, color: '#ffb02e', stripe: '#e0650c' },
@@ -95,7 +95,7 @@
         { type: 'peaks', color: '#120303', base: .93, amp: 18, freq: .05, speed: 1.2 }
       ],
       lava: { y: .95, a: '#ff8a00', b: '#ffd23d' },
-      particles: 'embers', trail: { colors: ['#fff3b0', '#ffd23d', '#ff8a00', '#b3260a'], vy: [-.9, -.3], g: -.006, life: [20, 48] }, fill: '#ffe9b0', outline: '#0a0203' } },
+      particles: 'embers', mouse: 'serpent', serpent: ['#fff3b0', '#ffd23d', '#ffa51f', '#ff7a00', '#e0500c', '#b3260a', '#7a1506'], fill: '#ffe9b0', outline: '#0a0203' } },
     { id: 'dusk', name: 'Dusk', sw: ['#4a2283', '#d8517a', '#fdd27a'], cfg: {
       sky: ['#1b1464', '#2c1a72', '#4a2283', '#752c8c', '#a23b8a', '#d8517a', '#f2785c', '#f9a65a', '#fdd27a'], horizon: .74,
       stars: { n: 46, colors: ['#ffffff', '#c9b8ff'], maxY: .37 },
