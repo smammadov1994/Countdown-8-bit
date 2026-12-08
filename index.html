@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8-Bit Countdown</title>
+<meta name="claude:search" content="An unexplained 8-bit pixel-art countdown clock, dead center, counting days, hours, minutes and seconds down to 9:00 AM on December 14. A small row of swatches at the bottom switches the scene between six themes: a rainy midnight city, palenight purple mountains, a green handheld screen, a snowy frost scene, a red inferno and a dusk sunset. The arrow keys also switch themes, and moving the mouse shifts the scenery.">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    /* The scene supplies the color; the switcher is a small black pixel strip. Layout: full-bleed canvas, clock dead center, swatches bottom center. */
+    --panel: rgba(0, 0, 0, 0.72);
+    --ink: #ffffff;
+    --edge: #000000;
+    --pixel: "Press Start 2P", "Courier New", monospace;
+    color-scheme: dark;
+  }
+  body { background: #03040b; }
+  canvas.bg { image-rendering: pixelated; image-rendering: crisp-edges; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #ui { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5; display: grid; justify-items: center; gap: 10px; transition: opacity .4s; max-width: calc(100% - 32px); }
+  #label { font: 10px/1 var(--pixel); color: var(--ink); background: var(--panel); padding: 7px 9px; letter-spacing: .04em; text-transform: uppercase; }
+  #row { display: flex; align-items: center; gap: 8px; background: var(--panel); padding: 8px; }
+  #ui button { font: 10px/1 var(--pixel); color: var(--ink); background: none; border: 0; cursor: pointer; padding: 0; }
+  .arrow { width: 24px; height: 24px; }
+  .arrow:hover { color: #ffd23d; }
+  .sw { width: 24px; height: 24px; border: 2px solid var(--edge) !important; image-rendering: pixelated; }
+  .sw:hover { transform: translateY(-2px); }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+  #ui button:focus-visible { outline: 2px solid #ffd23d; outline-offset: 3px; }
+  body.idle { cursor: none; }
+  body.idle #ui { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas class="bg" id="cv"></canvas><div class="sr" id="sr" role="timer"></div>
+<nav id="ui" aria-label="Theme">
+  <div id="label" aria-live="polite"></div>
+  <div id="row">
+    <button class="arrow" id="prev" type="button" aria-label="Previous theme">&lt;</button>
+    <div id="sws" style="display:flex;gap:8px"></div>
+    <button class="arrow" id="next" type="button" aria-label="Next theme">&gt;</button>
+  </div>
+</nav>
+<script src="clock.js"></script><script src="pixel.js"></script>
+<script>
+(function () {
+  var THEMES = [
+    { id: 'midnight', name: 'Midnight City', sw: ['#05071a', '#e8ecff', '#ffcf5a'], cfg: {
+      sky: ['#03040b', '#05071a', '#070b24', '#0a102e', '#0d1538', '#111b44'],
+      stars: { n: 50, colors: ['#ffffff', '#7f8fc9'], maxY: .55 },
+      body: { x: .2, y: .25, r: .11, color: '#e8ecff' },
+      layers: [
+        { type: 'city', color: '#0e1634', base: .8, amp: 38, bw: 9, speed: .5, win: '#34427a' },
+        { type: 'city', color: '#060917', base: .93, amp: 34, bw: 13, speed: 1.4, win: '#ffcf5a', win2: '#59e0ff' }
+      ],
+      particles: 'rain', rain: '#3d5599', fill: '#e6f7ff', outline: '#03040b' } },
+    { id: 'palenight', name: 'Palenight', sw: ['#292d3e', '#c792ea', '#ffcb6b'], cfg: {
+      sky: ['#1b1e2b', '#232738', '#292d3e', '#34324a', '#44395d', '#5a4374', '#7a5196', '#a26bc0'],
+      stars: { n: 60, colors: ['#ffffff', '#89ddff', '#c792ea'], maxY: .6 },
+      body: { x: .79, y: .23, r: .1, color: '#ffcb6b', cut: [.45, -.25, .95] },
+      shoot: ['#ffffff', '#eeffff', '#89ddff', '#c792ea', '#7a5196', '#5a4374'],
+      layers: [
+        { type: 'peaks', color: '#4a3f73', base: .78, amp: 22, freq: .03, speed: .4 },
+        { type: 'peaks', color: '#352f57', base: .88, amp: 18, freq: .045, speed: .9 },
+        { type: 'pines', color: '#1b1e2b', base: .97, amp: 15, bw: 9, speed: 1.8 }
+      ],
+      fill: '#eeffff', outline: '#1b1e2b' } },
+    { id: 'handheld', name: 'Handheld', sw: ['#9bbc0f', '#306230', '#0f380f'], cfg: {
+      sky: ['#8bac0f'],
+      clouds: { n: 7, color: '#9bbc0f', speed: 3 },
+      body: { x: .82, y: .2, r: .08, color: '#9bbc0f' },
+      layers: [
+        { type: 'hills', color: '#306230', base: .8, amp: 16, freq: .04, speed: .6 },
+        { type: 'pines', color: '#0f380f', base: .95, amp: 15, bw: 8, speed: 1.5 }
+      ],
+      fill: '#0f380f', outline: '#9bbc0f' } },
+    { id: 'frost', name: 'Frost', sw: ['#173861', '#79b0c4', '#eaf6fb'], cfg: {
+      sky: ['#0b1d3a', '#10294d', '#173861', '#215078', '#2f6a8f', '#4a8aa8', '#79b0c4', '#b3d6de'],
+      stars: { n: 30, colors: ['#ffffff', '#9fc6e0'], maxY: .3 },
+      body: { x: .2, y: .2, r: .08, color: '#f4fbff' },
+      layers: [
+        { type: 'peaks', color: '#3d6f93', cap: '#eaf6fb', base: .8, amp: 26, freq: .022, speed: .4 },
+        { type: 'pines', color: '#163a52', base: .9, amp: 18, bw: 10, speed: 1 },
+        { type: 'hills', color: '#eaf6fb', base: .97, amp: 5, freq: .05, speed: 2 }
+      ],
+      particles: 'snow', fill: '#ffffff', outline: '#0b1d3a' } },
+    { id: 'inferno', name: 'Inferno', sw: ['#16040a', '#b83a07', '#ffb02e'], cfg: {
+      sky: ['#0a0203', '#16040a', '#260609', '#3d0a08', '#5e1107', '#8a1f06', '#b83a07', '#e0650c'],
+      body: { x: .26, y: .64, r: .16, color: '#ffb02e', stripe: '#e0650c' },
+      layers: [
+        { type: 'peaks', color: '#2a0705', base: .82, amp: 24, freq: .03, speed: .5 },
+        { type: 'peaks', color: '#120303', base: .93, amp: 18, freq: .05, speed: 1.2 }
+      ],
+      lava: { y: .95, a: '#ff8a00', b: '#ffd23d' },
+      particles: 'embers', fill: '#ffe9b0', outline: '#0a0203' } },
+    { id: 'dusk', name: 'Dusk', sw: ['#4a2283', '#d8517a', '#fdd27a'], cfg: {
+      sky: ['#1b1464', '#2c1a72', '#4a2283', '#752c8c', '#a23b8a', '#d8517a', '#f2785c', '#f9a65a', '#fdd27a'], horizon: .74,
+      stars: { n: 46, colors: ['#ffffff', '#c9b8ff'], maxY: .37 },
+      body: { x: .74, y: .66, r: .14, color: '#fff1a8', stripe: '#f9a65a' },
+      layers: [
+        { type: 'hills', color: '#5a2377', base: .6, amp: 6, freq: .035, speed: .5 },
+        { type: 'hills', color: '#34145a', base: .72, amp: 9, freq: .05, speed: 1 },
+        { type: 'hills', color: '#170a2e', base: .84, amp: 12, freq: .08, speed: 2 }
+      ],
+      fill: '#fff8e7', outline: '#170a2e' } }
+  ];
+
+  var KEY = 'countdown-theme', cur = 0, label = document.getElementById('label'), sws = document.getElementById('sws'), buttons = [];
+  function find(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return i; return -1; }
+  var start = find(location.hash.slice(1));
+  if (start < 0) { try { start = find(localStorage.getItem(KEY)); } catch (e) {} }
+  if (start < 0) start = 0;
+
+  var px = PX(THEMES[start].cfg);
+  THEMES.forEach(function (t, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.id = 'theme-' + t.id;
+    b.setAttribute('aria-label', t.name + ' theme'); b.title = t.name;
+    b.style.background = 'linear-gradient(' + t.sw[0] + ' 0 34%,' + t.sw[1] + ' 34% 67%,' + t.sw[2] + ' 67%)';
+    b.addEventListener('click', function () { pick(i, true); });
+    sws.appendChild(b); buttons.push(b);
+  });
+  function pick(i, save) {
+    cur = (i + THEMES.length) % THEMES.length; var t = THEMES[cur];
+    px.set(t.cfg); document.body.style.background = t.cfg.sky[0]; label.textContent = t.name;
+    buttons.forEach(function (b, k) { b.setAttribute('aria-pressed', k === cur ? 'true' : 'false'); });
+    if (save) { try { localStorage.setItem(KEY, t.id); } catch (e) {} if (location.hash.slice(1) !== t.id) location.hash = t.id; }
+  }
+  document.getElementById('prev').addEventListener('click', function () { pick(cur - 1, true); });
+  document.getElementById('next').addEventListener('click', function () { pick(cur + 1, true); });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') pick(cur - 1, true); else if (e.key === 'ArrowRight') pick(cur + 1, true); wake();
+  });
+  window.addEventListener('hashchange', function () { var i = find(location.hash.slice(1)); if (i >= 0 && i !== cur) pick(i, false); });
+
+  // The switcher steps out of the way when the mouse rests.
+  var timer;
+  function wake() { document.body.classList.remove('idle'); clearTimeout(timer); timer = setTimeout(function () { if (!document.getElementById('ui').matches(':hover, :focus-within')) document.body.classList.add('idle'); else wake(); }, 3500); }
+  window.addEventListener('pointermove', wake); window.addEventListener('pointerdown', wake);
+  pick(start, false); wake();
+})();
+</script>
+</body>
+</html>
